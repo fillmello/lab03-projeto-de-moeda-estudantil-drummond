@@ -56,61 +56,25 @@ public class MoedaService {
 
     @Transactional
     public TransferenciaMoedas transferir(TransferenciaRequest req) {
-        if (req.valor() <= 0) {
-            throw new IllegalArgumentException("O valor do envio deve ser maior que zero.");
-        }
-        if (req.motivo() == null || req.motivo().isBlank()) {
-            throw new IllegalArgumentException("O motivo do reconhecimento é obrigatório.");
-        }
+        validarDadosTransferencia(req);
 
         Aluno aluno = alunoRepository.findById(req.alunoId())
                 .orElseThrow(() -> new IllegalArgumentException("Aluno não encontrado com o ID: " + req.alunoId()));
 
-        if ((req.professorId() == null) == (req.empresaParceiraId() == null)) {
-            throw new IllegalArgumentException("Informe exatamente um remetente: professor ou empresa parceira.");
-        }
+        validarRemetenteUnico(req);
 
         Professor professor = null;
         EmpresaParceira empresa = null;
 
         if (req.professorId() != null) {
-            professor = professorRepository.findById(req.professorId())
-                    .orElseThrow(() -> new IllegalArgumentException("Professor não encontrado com o ID: " + req.professorId()));
-
-            if (professor.getInstituicao() == null
-                    || aluno.getInstituicao() == null
-                    || !professor.getInstituicao().getId().equals(aluno.getInstituicao().getId())) {
-                throw new IllegalArgumentException(
-                        "O professor só pode enviar moedas a alunos da sua própria instituição de ensino.");
-            }
-
-            if (professor.getSaldo() < req.valor()) {
-                throw new IllegalArgumentException(String.format(
-                        "Saldo insuficiente para transferência. Saldo atual do professor: %d moedas. Valor solicitado: %d moedas.",
-                        professor.getSaldo(), req.valor()
-                ));
-            }
-
-            professor.setSaldo(professor.getSaldo() - req.valor());
+            professor = debitarProfessor(req, aluno);
         } else {
-            empresa = empresaParceiraRepository.findById(req.empresaParceiraId())
-                    .orElseThrow(() -> new IllegalArgumentException("Empresa parceira não encontrada com o ID: " + req.empresaParceiraId()));
-
-            if (aluno.getEmpresaParceira() == null
-                    || !empresa.getId().equals(aluno.getEmpresaParceira().getId())) {
-                throw new IllegalArgumentException("A empresa parceira só pode enviar moedas a alunos associados a ela.");
-            }
+            empresa = buscarEmpresaRemetente(req, aluno);
         }
 
         aluno.setSaldo(aluno.getSaldo() + req.valor());
 
-        TransferenciaMoedas transf = new TransferenciaMoedas();
-        transf.setDataHora(LocalDateTime.now());
-        transf.setValor(req.valor());
-        transf.setMotivo(req.motivo().trim());
-        transf.setRemetente(professor);
-        transf.setEmpresaParceira(empresa);
-        transf.setDestinatario(aluno);
+        TransferenciaMoedas transf = criarTransferencia(req, aluno, professor, empresa);
 
         if (professor != null) {
             professorRepository.save(professor);
@@ -121,6 +85,66 @@ public class MoedaService {
         emailService.notificarRecebimento(salva);
         emailService.notificarEnvioProfessor(salva);
         return salva;
+    }
+
+    private void validarDadosTransferencia(TransferenciaRequest req) {
+        if (req.valor() <= 0) {
+            throw new IllegalArgumentException("O valor do envio deve ser maior que zero.");
+        }
+        if (req.motivo() == null || req.motivo().isBlank()) {
+            throw new IllegalArgumentException("O motivo do reconhecimento é obrigatório.");
+        }
+    }
+
+    private void validarRemetenteUnico(TransferenciaRequest req) {
+        if ((req.professorId() == null) == (req.empresaParceiraId() == null)) {
+            throw new IllegalArgumentException("Informe exatamente um remetente: professor ou empresa parceira.");
+        }
+    }
+
+    private Professor debitarProfessor(TransferenciaRequest req, Aluno aluno) {
+        Professor professor = professorRepository.findById(req.professorId())
+                .orElseThrow(() -> new IllegalArgumentException("Professor não encontrado com o ID: " + req.professorId()));
+
+        if (professor.getInstituicao() == null
+                || aluno.getInstituicao() == null
+                || !professor.getInstituicao().getId().equals(aluno.getInstituicao().getId())) {
+            throw new IllegalArgumentException(
+                    "O professor só pode enviar moedas a alunos da sua própria instituição de ensino.");
+        }
+
+        if (professor.getSaldo() < req.valor()) {
+            throw new IllegalArgumentException(String.format(
+                    "Saldo insuficiente para transferência. Saldo atual do professor: %d moedas. Valor solicitado: %d moedas.",
+                    professor.getSaldo(), req.valor()
+            ));
+        }
+
+        professor.setSaldo(professor.getSaldo() - req.valor());
+        return professor;
+    }
+
+    private EmpresaParceira buscarEmpresaRemetente(TransferenciaRequest req, Aluno aluno) {
+        EmpresaParceira empresa = empresaParceiraRepository.findById(req.empresaParceiraId())
+                .orElseThrow(() -> new IllegalArgumentException("Empresa parceira não encontrada com o ID: " + req.empresaParceiraId()));
+
+        if (aluno.getEmpresaParceira() == null
+                || !empresa.getId().equals(aluno.getEmpresaParceira().getId())) {
+            throw new IllegalArgumentException("A empresa parceira só pode enviar moedas a alunos associados a ela.");
+        }
+        return empresa;
+    }
+
+    private TransferenciaMoedas criarTransferencia(TransferenciaRequest req, Aluno aluno,
+                                                   Professor professor, EmpresaParceira empresa) {
+        TransferenciaMoedas transf = new TransferenciaMoedas();
+        transf.setDataHora(LocalDateTime.now());
+        transf.setValor(req.valor());
+        transf.setMotivo(req.motivo().trim());
+        transf.setRemetente(professor);
+        transf.setEmpresaParceira(empresa);
+        transf.setDestinatario(aluno);
+        return transf;
     }
 
     @Transactional
@@ -170,9 +194,7 @@ public class MoedaService {
             String desc = "";
             String cupom = null;
             if (t instanceof TransferenciaMoedas tm) {
-                String remetente = tm.getRemetente() != null
-                        ? tm.getRemetente().getNome()
-                        : tm.getEmpresaParceira().getNome();
+                String remetente = nomeRemetente(tm);
                 desc = "Recebido de " + remetente + " — Motivo: " + tm.getMotivo();
             } else if (t instanceof ResgateVantagem rv) {
                 desc = "Resgate: " + rv.getReferente().getNome();
@@ -192,9 +214,7 @@ public class MoedaService {
         List<TransacaoResponse> lista = transacaoRepository.findByProfessorId(professorId).stream().map(t -> {
             String desc = "";
             if (t instanceof TransferenciaMoedas tm) {
-                String remetente = tm.getRemetente() != null
-                        ? tm.getRemetente().getNome()
-                        : tm.getEmpresaParceira().getNome();
+                String remetente = nomeRemetente(tm);
                 desc = "Enviado por " + remetente + " para " + tm.getDestinatario().getNome()
                         + " — Motivo: " + tm.getMotivo();
             } else if (t instanceof CreditoSemestral cs) {
@@ -218,5 +238,11 @@ public class MoedaService {
                                     + " — Motivo: " + transferencia.getMotivo(), null);
                 }).toList();
         return new ExtratoResponse(Integer.MAX_VALUE, lista);
+    }
+
+    private String nomeRemetente(TransferenciaMoedas transferencia) {
+        return transferencia.getRemetente() != null
+                ? transferencia.getRemetente().getNome()
+                : transferencia.getEmpresaParceira().getNome();
     }
 }
