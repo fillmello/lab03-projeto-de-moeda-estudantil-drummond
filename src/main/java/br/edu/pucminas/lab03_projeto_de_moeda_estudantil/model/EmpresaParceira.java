@@ -9,6 +9,12 @@ import jakarta.persistence.Table;
 @Table(name = "empresa_parceira")
 public class EmpresaParceira extends Usuario {
 
+    /**
+     * Empresas parceiras possuem saldo ilimitado para reconhecer alunos.
+     * Valor exposto ao frontend no login e no extrato da empresa.
+     */
+    public static final int SALDO_ILIMITADO = Integer.MAX_VALUE;
+
     @Column(nullable = false, unique = true)
     private String cnpj;
 

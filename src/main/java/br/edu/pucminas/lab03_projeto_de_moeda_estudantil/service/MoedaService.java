@@ -13,6 +13,15 @@ import java.util.UUID;
 @Service
 public class MoedaService {
 
+    /** Quantidade de moedas creditada a cada professor por semestre. */
+    private static final int CREDITO_SEMESTRAL_MOEDAS = 1000;
+    /** Semestre registrado nos creditos semestrais distribuidos. */
+    private static final String SEMESTRE_VIGENTE = "2026/2";
+    /** Prefixo dos codigos de cupom gerados nos resgates. */
+    private static final String PREFIXO_CUPOM = "CUPOM-";
+    /** Quantidade de caracteres aleatorios do codigo de cupom. */
+    private static final int TAMANHO_CODIGO_CUPOM = 8;
+
     private final ProfessorRepository professorRepository;
     private final AlunoRepository alunoRepository;
     private final EmpresaParceiraRepository empresaParceiraRepository;
@@ -41,12 +50,12 @@ public class MoedaService {
     public void distribuirMoedasSemestrais() {
         List<Professor> professores = professorRepository.findAll();
         for (Professor prof : professores) {
-            prof.setSaldo(prof.getSaldo() + 1000);
+            prof.setSaldo(prof.getSaldo() + CREDITO_SEMESTRAL_MOEDAS);
 
             CreditoSemestral credito = new CreditoSemestral();
             credito.setDataHora(LocalDateTime.now());
-            credito.setValor(1000);
-            credito.setSemestre("2026/2");
+            credito.setValor(CREDITO_SEMESTRAL_MOEDAS);
+            credito.setSemestre(SEMESTRE_VIGENTE);
             credito.setProfessor(prof);
 
             professorRepository.save(prof);
@@ -142,7 +151,7 @@ public class MoedaService {
         }
 
         aluno.setSaldo(aluno.getSaldo() - vantagem.getCustoMoedas());
-        String codigo = "CUPOM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String codigo = PREFIXO_CUPOM + UUID.randomUUID().toString().substring(0, TAMANHO_CODIGO_CUPOM).toUpperCase();
 
         ResgateVantagem resgate = new ResgateVantagem();
         resgate.setDataHora(LocalDateTime.now());
@@ -217,6 +226,6 @@ public class MoedaService {
                             t.getValor(), "Enviado para " + transferencia.getDestinatario().getNome()
                                     + " — Motivo: " + transferencia.getMotivo(), null);
                 }).toList();
-        return new ExtratoResponse(Integer.MAX_VALUE, lista);
+        return new ExtratoResponse(EmpresaParceira.SALDO_ILIMITADO, lista);
     }
 }

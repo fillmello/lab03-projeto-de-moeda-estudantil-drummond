@@ -46,7 +46,7 @@ public class AuthService {
         for (EmpresaParceira empresa : empresaRepository.findAll()) {
             if (empresa.autenticar(request.login(), request.senha())) {
                 return new LoginResponse(empresa.getId(), empresa.getNome(), empresa.getEmail(),
-                        empresa.getLogin(), "EMPRESA", Integer.MAX_VALUE);
+                        empresa.getLogin(), "EMPRESA", EmpresaParceira.SALDO_ILIMITADO);
             }
         }
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login ou senha invalidos");
