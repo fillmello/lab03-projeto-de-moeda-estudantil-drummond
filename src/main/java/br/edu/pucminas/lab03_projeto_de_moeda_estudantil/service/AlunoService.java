@@ -2,9 +2,8 @@ package br.edu.pucminas.lab03_projeto_de_moeda_estudantil.service;
 
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.AlunoRequest;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.AlunoResponse;
-import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.EnderecoDTO;
+import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.mapper.EnderecoMapper;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.Aluno;
-import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.Endereco;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.EmpresaParceira;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.InstituicaoEnsino;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.repository.AlunoRepository;
@@ -94,36 +93,7 @@ public class AlunoService {
         aluno.setCurso(request.curso());
         aluno.setInstituicao(instituicao);
         aluno.setEmpresaParceira(empresaParceira);
-        aluno.setEndereco(toEndereco(request.endereco()));
-    }
-
-    private Endereco toEndereco(EnderecoDTO dto) {
-        if (dto == null) {
-            return null;
-        }
-        Endereco endereco = new Endereco();
-        endereco.setLogradouro(dto.logradouro());
-        endereco.setNumero(dto.numero());
-        endereco.setComplemento(dto.complemento());
-        endereco.setBairro(dto.bairro());
-        endereco.setCidade(dto.cidade());
-        endereco.setEstado(dto.estado());
-        endereco.setCep(dto.cep());
-        return endereco;
-    }
-
-    private EnderecoDTO toEnderecoDTO(Endereco endereco) {
-        if (endereco == null) {
-            return null;
-        }
-        return new EnderecoDTO(
-                endereco.getLogradouro(),
-                endereco.getNumero(),
-                endereco.getComplemento(),
-                endereco.getBairro(),
-                endereco.getCidade(),
-                endereco.getEstado(),
-                endereco.getCep());
+        aluno.setEndereco(EnderecoMapper.toEntity(request.endereco()));
     }
 
     private AlunoResponse toResponse(Aluno aluno) {
@@ -138,6 +108,6 @@ public class AlunoService {
                 aluno.getSaldo(),
                 instituicaoService.toResponse(aluno.getInstituicao()),
                 empresaParceiraService.toResponse(aluno.getEmpresaParceira()),
-                toEnderecoDTO(aluno.getEndereco()));
+                EnderecoMapper.toDTO(aluno.getEndereco()));
     }
 }

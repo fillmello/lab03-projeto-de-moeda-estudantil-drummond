@@ -2,9 +2,8 @@ package br.edu.pucminas.lab03_projeto_de_moeda_estudantil.service;
 
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.EmpresaParceiraRequest;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.EmpresaParceiraResponse;
-import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.dto.EnderecoDTO;
+import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.mapper.EnderecoMapper;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.EmpresaParceira;
-import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.model.Endereco;
 import br.edu.pucminas.lab03_projeto_de_moeda_estudantil.repository.EmpresaParceiraRepository;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -68,36 +67,7 @@ public class EmpresaParceiraService {
         empresa.setLogin(request.login());
         empresa.setSenha(request.senha());
         empresa.setCnpj(request.cnpj());
-        empresa.setEndereco(toEndereco(request.endereco()));
-    }
-
-    private Endereco toEndereco(EnderecoDTO dto) {
-        if (dto == null) {
-            return null;
-        }
-        Endereco endereco = new Endereco();
-        endereco.setLogradouro(dto.logradouro());
-        endereco.setNumero(dto.numero());
-        endereco.setComplemento(dto.complemento());
-        endereco.setBairro(dto.bairro());
-        endereco.setCidade(dto.cidade());
-        endereco.setEstado(dto.estado());
-        endereco.setCep(dto.cep());
-        return endereco;
-    }
-
-    private EnderecoDTO toEnderecoDTO(Endereco endereco) {
-        if (endereco == null) {
-            return null;
-        }
-        return new EnderecoDTO(
-                endereco.getLogradouro(),
-                endereco.getNumero(),
-                endereco.getComplemento(),
-                endereco.getBairro(),
-                endereco.getCidade(),
-                endereco.getEstado(),
-                endereco.getCep());
+        empresa.setEndereco(EnderecoMapper.toEntity(request.endereco()));
     }
 
     EmpresaParceiraResponse toResponse(EmpresaParceira empresa) {
@@ -110,6 +80,6 @@ public class EmpresaParceiraService {
                 empresa.getEmail(),
                 empresa.getLogin(),
                 empresa.getCnpj(),
-                toEnderecoDTO(empresa.getEndereco()));
+                EnderecoMapper.toDTO(empresa.getEndereco()));
     }
 }
